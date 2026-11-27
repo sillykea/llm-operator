@@ -1,0 +1,204 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: llmdeployments.llm.sillykea.dev
+spec:
+  group: llm.sillykea.dev
+  scope: Namespaced
+  names:
+    kind: LLMDeployment
+    listKind: LLMDeploymentList
+    plural: llmdeployments
+    singular: llmdeployment
+    shortNames:
+    - llmd
+    categories:
+    - llm
+  versions:
+  - name: v1alpha1
+    served: true
+    storage: true
+    subresources:
+      status: {}
+    additionalPrinterColumns:
+    - name: Model
+      type: string
+      jsonPath: ".spec.model"
+    - name: Ready
+      type: string
+      jsonPath: ".status.conditions[?(@.type==\"Ready\")].status"
+    - name: Serving
+      type: string
+      jsonPath: ".status.conditions[?(@.type==\"Serving\")].reason"
+    - name: Replicas
+      type: integer
+      jsonPath: ".status.readyReplicas"
+    - name: Age
+      type: date
+      jsonPath: ".metadata.creationTimestamp"
+    schema:
+      openAPIV3Schema:
+        type: object
+        description: "LLMDeployment serves one model with vLLM on GPU nodes, scaled by KEDA, monitored by Prometheus and routed through llm-gateway."
+        required:
+        - spec
+        properties:
+          apiVersion:
+            type: string
+          kind:
+            type: string
+          metadata:
+            type: object
+          spec:
+            type: object
+            required:
+            - model
+            properties:
+              model:
+                type: string
+                description: "Hugging Face model ID vLLM loads, such as meta-llama/Llama-3.1-8B-Instruct."
+                pattern: "^[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9._-]+)?$"
+              servedName:
+                type: string
+                description: "Model name clients and the gateway use. Defaults to the last part of model, lowercased."
+                pattern: "^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$"
+              image:
+                type: string
+                description: "vLLM image. Defaults to vllm/vllm-openai:v0.8.5."
+              gpus:
+                type: integer
+                description: "GPUs per replica. More than one shards the model with tensor parallelism. Default 1."
+                minimum: 1
+                maximum: 8
+              maxModelLen:
+                type: integer
+                description: "Context length in tokens. Default 8192."
+                minimum: 256
+              maxNumSeqs:
+                type: integer
+                description: "Sequences one replica batches at once. Default 64."
+                minimum: 1
+                maximum: 1024
+              nodePool:
+                type: string
+                description: "Karpenter NodePool to schedule on. Default gpu."
+              hfTokenSecret:
+                type: string
+                description: "Secret with a token key, for gated models."
+              scaling:
+                type: object
+                description: "KEDA scaling. Without KEDA installed the pool runs max(minReplicas, 1) replicas."
+                properties:
+                  minReplicas:
+                    type: integer
+                    description: "Default 0: scale to zero when idle."
+                    minimum: 0
+                  maxReplicas:
+                    type: integer
+                    description: "Default 4."
+                    minimum: 1
+                    maximum: 64
+                  targetQueueDepth:
+                    type: integer
+                    description: "Running plus waiting requests per replica. Default 40% of maxNumSeqs."
+                    minimum: 1
+                  activationRequestsPerMinute:
+                    type: integer
+                    description: "Gateway demand that wakes the pool from zero. Default 3."
+                    minimum: 1
+                  cooldownSeconds:
+                    type: integer
+                    description: "Time below activation before scaling to zero. Default 600."
+                    minimum: 0
+                x-kubernetes-validations:
+                - rule: "!has(self.minReplicas) || !has(self.maxReplicas) || self.minReplicas <= self.maxReplicas"
+                  message: "minReplicas must not be more than maxReplicas"
+              gateway:
+                type: object
+                description: "Adds this model to llm-gateway, first in each alias."
+                required:
+                - aliases
+                properties:
+                  aliases:
+                    type: array
+                    description: "Aliases clients call, such as chat-default."
+                    minItems: 1
+                    x-kubernetes-list-type: set
+                    items:
+                      type: string
+                      pattern: "^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$"
+                  fallback:
+                    type: array
+                    description: "Targets tried in order while this model is scaled to zero, warming or failing."
+                    items:
+                      type: object
+                      required:
+                      - provider
+                      - model
+                      properties:
+                        provider:
+                          type: string
+                          minLength: 1
+                        model:
+                          type: string
+                          minLength: 1
+                  timeoutSeconds:
+                    type: integer
+                    description: "Gateway timeout for this model. Default 30."
+                    minimum: 1
+                    maximum: 600
+              cost:
+                type: object
+                properties:
+                  gpuHourlyUSD:
+                    type: number
+                    description: "Price of one GPU per hour, from your bill. Default 1."
+                    minimum: 0
+                  monthlyBudgetUSD:
+                    type: number
+                    description: "Alert when a day's average GPU spend, projected over a month, is above this. 0 turns it off."
+                    minimum: 0
+          status:
+            type: object
+            properties:
+              observedGeneration:
+                type: integer
+              replicas:
+                type: integer
+              readyReplicas:
+                type: integer
+              endpoint:
+                type: string
+              gatewayProvider:
+                type: string
+              conditions:
+                type: array
+                x-kubernetes-list-type: map
+                x-kubernetes-list-map-keys:
+                - type
+                items:
+                  type: object
+                  required:
+                  - type
+                  - status
+                  - reason
+                  - message
+                  - lastTransitionTime
+                  properties:
+                    type:
+                      type: string
+                    status:
+                      type: string
+                      enum:
+                      - "True"
+                      - "False"
+                      - Unknown
+                    reason:
+                      type: string
+                    message:
+                      type: string
+                    observedGeneration:
+                      type: integer
+                    lastTransitionTime:
+                      type: string
+                      format: date-time
