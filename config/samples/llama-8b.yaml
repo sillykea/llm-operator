@@ -1,0 +1,24 @@
+# A team assistant: scales to zero when idle, answers from gpt-4o-mini while
+# the pool warms up, and alerts if it is on course to spend more than $400
+# a month on GPUs.
+apiVersion: llm.sillykea.dev/v1alpha1
+kind: LLMDeployment
+metadata:
+  name: llama-8b
+  namespace: inference
+spec:
+  model: meta-llama/Llama-3.1-8B-Instruct
+  servedName: llama-3.1-8b
+  hfTokenSecret: huggingface
+  scaling:
+    minReplicas: 0
+    maxReplicas: 8
+    targetQueueDepth: 24
+  gateway:
+    aliases: [chat-default, chat-private]
+    fallback:
+      - provider: openai
+        model: gpt-4o-mini
+  cost:
+    gpuHourlyUSD: 0.80
+    monthlyBudgetUSD: 400

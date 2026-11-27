@@ -1,0 +1,86 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: llm-operator
+  namespace: llm-operator
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: llm-operator
+rules:
+  - apiGroups: [llm.sillykea.dev]
+    resources: [llmdeployments]
+    verbs: [get, list, watch]
+  - apiGroups: [llm.sillykea.dev]
+    resources: [llmdeployments/status]
+    verbs: [patch]
+  # Server-side apply is a PATCH, which creates the object if it is missing.
+  - apiGroups: [apps]
+    resources: [deployments]
+    verbs: [get, list, watch, create, patch]
+  - apiGroups: [""]
+    resources: [services]
+    verbs: [get, create, patch]
+  - apiGroups: [policy]
+    resources: [poddisruptionbudgets]
+    verbs: [get, create, patch]
+  - apiGroups: [keda.sh]
+    resources: [scaledobjects]
+    verbs: [get, create, patch]
+  - apiGroups: [monitoring.coreos.com]
+    resources: [servicemonitors, prometheusrules]
+    verbs: [get, create, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: llm-operator
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: llm-operator }
+subjects:
+  - { kind: ServiceAccount, name: llm-operator, namespace: llm-operator }
+---
+# The leader lease lives in the operator's own namespace.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: llm-operator-leader
+  namespace: llm-operator
+rules:
+  - apiGroups: [coordination.k8s.io]
+    resources: [leases]
+    verbs: [get, create, update]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: llm-operator-leader
+  namespace: llm-operator
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: llm-operator-leader }
+subjects:
+  - { kind: ServiceAccount, name: llm-operator, namespace: llm-operator }
+---
+# The gateway's config only: read the base, write the merged config, roll
+# the gateway. Scoped to its namespace, not cluster-wide.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: llm-operator-gateway
+  namespace: gateway
+rules:
+  - apiGroups: [""]
+    resources: [configmaps]
+    verbs: [get, list, watch, create, patch]
+  - apiGroups: [apps]
+    resources: [deployments]
+    resourceNames: [llm-gateway]
+    verbs: [get, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: llm-operator-gateway
+  namespace: gateway
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: llm-operator-gateway }
+subjects:
+  - { kind: ServiceAccount, name: llm-operator, namespace: llm-operator }

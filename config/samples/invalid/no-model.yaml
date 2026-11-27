@@ -1,0 +1,5 @@
+apiVersion: llm.sillykea.dev/v1alpha1
+kind: LLMDeployment
+metadata: { name: bad, namespace: inference }
+spec:
+  gpus: 1

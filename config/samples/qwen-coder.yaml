@@ -1,0 +1,12 @@
+# The smallest useful spec: everything else has a default. Two GPUs per
+# replica, so vLLM shards the model with tensor parallelism.
+apiVersion: llm.sillykea.dev/v1alpha1
+kind: LLMDeployment
+metadata:
+  name: qwen-coder
+  namespace: inference
+spec:
+  model: Qwen/Qwen2.5-Coder-32B-Instruct
+  gpus: 2
+  gateway:
+    aliases: [code]

@@ -1,0 +1,7 @@
+apiVersion: llm.sillykea.dev/v1alpha1
+kind: LLMDeployment
+metadata: { name: bad, namespace: inference }
+spec:
+  model: meta-llama/Llama-3.1-8B-Instruct
+  gateway:
+    aliases: []
