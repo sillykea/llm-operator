@@ -66,7 +66,7 @@ apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
   name: llm-operator-gateway
-  namespace: gateway
+  namespace: llm-gateway
 rules:
   - apiGroups: [""]
     resources: [configmaps]
@@ -80,7 +80,7 @@ apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
   name: llm-operator-gateway
-  namespace: gateway
+  namespace: llm-gateway
 roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: llm-operator-gateway }
 subjects:
   - { kind: ServiceAccount, name: llm-operator, namespace: llm-operator }

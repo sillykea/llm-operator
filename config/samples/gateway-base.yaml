@@ -5,7 +5,7 @@ apiVersion: v1
 kind: ConfigMap
 metadata:
   name: llm-gateway-base
-  namespace: gateway
+  namespace: llm-gateway
 data:
   gateway.json: |
     {

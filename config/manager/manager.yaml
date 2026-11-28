@@ -28,9 +28,9 @@ spec:
         - name: operator
           image: ghcr.io/sillykea/llm-operator:latest
           args:
-            - -gateway-base-config=gateway/llm-gateway-base
-            - -gateway-config=gateway/llm-gateway-config
-            - -gateway-deployment=gateway/llm-gateway
+            - -gateway-base-config=llm-gateway/llm-gateway-base
+            - -gateway-config=llm-gateway/llm-gateway-config
+            - -gateway-deployment=llm-gateway/llm-gateway
           env:
             - name: POD_NAMESPACE
               valueFrom: { fieldRef: { fieldPath: metadata.namespace } }

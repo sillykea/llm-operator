@@ -2,9 +2,9 @@
 // served by vLLM, scaled by KEDA, watched by Prometheus and routed through
 // llm-gateway.
 //
-//	llm-operator -gateway-base-config gateway/llm-gateway-base \
-//	             -gateway-config gateway/llm-gateway-config \
-//	             -gateway-deployment gateway/llm-gateway
+//	llm-operator -gateway-base-config llm-gateway/llm-gateway-base \
+//	             -gateway-config llm-gateway/llm-gateway-config \
+//	             -gateway-deployment llm-gateway/llm-gateway
 //
 // Run outside a cluster against `kubectl proxy` with -kube-api http://127.0.0.1:8001.
 package main
