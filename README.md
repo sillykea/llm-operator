@@ -1,6 +1,7 @@
 # llm-operator
 
 [![ci](https://github.com/sillykea/llm-operator/actions/workflows/ci.yml/badge.svg)](https://github.com/sillykea/llm-operator/actions/workflows/ci.yml)
+[![e2e](https://github.com/sillykea/llm-operator/actions/workflows/e2e.yml/badge.svg)](https://github.com/sillykea/llm-operator/actions/workflows/e2e.yml)
 
 A Kubernetes operator that turns one short resource into a production model deployment. You write what model you want, how far it may scale, which gateway aliases should reach it and what it may cost. The operator creates the vLLM Deployment on GPU nodes, the KEDA ScaledObject that scales it to zero, the monitoring and alerts, and the [llm-gateway](https://github.com/sillykea/llm-gateway) route with a hosted fallback, and keeps all of it in line with the spec.
 
@@ -63,7 +64,7 @@ The tests run against `internal/kube/kubetest`, an in-memory API server with the
 
 The race detector found one real bug: the readiness probe read a value the controller set at startup without a lock. It is now set once, when the controller is built. Writing an unchanged status back is the classic operator loop (every write is a watch event, every event a reconcile), so `TestUnchangedStatusIsNotRewritten` checks that three reconciles in a row with nothing changed write nothing.
 
-**Not yet run on a real cluster.** Everything is validated offline: the Go tests, kubeconform on the manifests, the sample resources against the CRD schema, and promtool on every generated PromQL expression. The next step is an end-to-end test on kind with KEDA and the mock vLLM from inference-autoscaler.
+**Tested on a real cluster in CI.** [test/e2e](test/e2e/run.sh) installs `config/` on kind with real KEDA, the Prometheus Operator's CRDs and the real llm-gateway, and checks that the API server enforces the schema and the CEL rule, that each sample becomes its owned objects with the right conditions, that the gateway rolls onto the merged config and serves every alias, that deleting a model removes its objects and its route, and that killing the leader hands over to the standby. It has not run on EKS with GPUs yet; [llm-gateway-platform](https://github.com/sillykea/llm-gateway-platform) deploys it there behind one switch (its ADR 8).
 
 ## Install
 
@@ -94,6 +95,7 @@ make test       # go test -race, with promtool checks if PROMTOOL is set
 make crd        # regenerate config/crd from the Go types
 make samples    # validate config/samples against the CRD schema
 make manifests  # kubeconform
+test/e2e/run.sh # on a kind cluster: needs kind, kubectl, helm, docker
 go run ./cmd/llm-operator -kube-api http://127.0.0.1:8001 -leader-elect=false   # against kubectl proxy
 ```
 
