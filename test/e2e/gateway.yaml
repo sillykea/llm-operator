@@ -1,0 +1,31 @@
+# The real llm-gateway, mounting the config the operator writes. If the
+# merged config were invalid, the gateway would not start.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: llm-gateway
+  namespace: llm-gateway
+  labels: { app.kubernetes.io/name: llm-gateway }
+spec:
+  selector:
+    matchLabels: { app.kubernetes.io/name: llm-gateway }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: llm-gateway }
+    spec:
+      containers:
+        - name: gateway
+          image: ghcr.io/sillykea/llm-gateway:c693a21c2bdef50a8eead1c933ea31f3d0e25cf0
+          args: [-config, /etc/gateway/gateway.json]
+          env:
+            - { name: GATEWAY_API_KEY, value: e2e-key }
+          ports:
+            - { name: http, containerPort: 8080 }
+          readinessProbe:
+            httpGet: { path: /readyz, port: http }
+            periodSeconds: 2
+          volumeMounts:
+            - { name: config, mountPath: /etc/gateway }
+      volumes:
+        - name: config
+          configMap: { name: llm-gateway-config }
